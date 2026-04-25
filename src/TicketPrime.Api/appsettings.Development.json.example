@@ -1,0 +1,18 @@
+{
+  "ConnectionStrings": {
+    "NeonDB": "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+  },
+  "Auth": {
+    "TokenSecret": "your-super-secret-token-key-here-minimum-32-chars",
+    "BootstrapAdminKey": "your-bootstrap-admin-key-here"
+  },
+  "Cors": {
+    "Origins": "http://localhost:3000,http://localhost:5173"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+bin/
+obj/
+
+.vs/
+.vscode/
+
+TestResults/
+*.user
+*.suo
+
+*.log
+
+src/TicketPrime.Api/bin/
+src/TicketPrime.Api/obj/
+tests/TicketPrime.Tests/bin/
+tests/TicketPrime.Tests/obj/
+
+# Secrets - never commit real credentials
+.env
+docker-compose.override.yml
+appsettings.Development.json
+appsettings.*.json
+!appsettings.json
+!appsettings.Development.json.example
+
+# Build artifacts
+.artifacts/

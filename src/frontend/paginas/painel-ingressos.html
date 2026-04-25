@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Compra de Ingressos – TicketPrime</title>
+  <link rel="stylesheet" href="./ingressos.css" />
+</head>
+<body>
+
+<div class="panel">
+
+  <!-- ═══════════════ COLUNA ESQUERDA ═══════════════ -->
+  <div class="left">
+
+    <div class="event-header">
+      <span class="event-badge" id="event-badge">Evento</span>
+      <div class="event-title" id="event-title">Carregando...</div>
+      <div class="event-meta">
+        <span class="meta-item" id="event-date">📅 —</span>
+        <span class="meta-item" id="event-price">🎟 —</span>
+      </div>
+    </div>
+
+    <div class="spotlight-panel">
+      <div class="spotlight-top">
+        <div class="spotlight-title">Evento selecionado</div>
+        <a class="spotlight-link" href="../index.html">Ver todos os eventos</a>
+      </div>
+      <div class="spotlight-grid">
+        <article class="spotlight-card active" id="evento-card">
+          <img class="spotlight-cover" id="evento-img" src="../imagens/eventos/ana-tour.svg" alt="" loading="lazy" />
+          <div class="spotlight-tag" id="evento-tag">Evento</div>
+          <h3 class="spotlight-name" id="evento-nome">Carregando...</h3>
+          <p class="spotlight-info" id="evento-info">—</p>
+        </article>
+      </div>
+    </div>
+
+    <div class="section-label">Escolha seus assentos</div>
+    <div class="stage">PALCO</div>
+
+    <!-- Grade gerada por JavaScript -->
+    <div class="seat-grid" id="seat-grid"></div>
+
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-dot" style="background:#B5D4F4;border:0.5px solid #378ADD"></div>
+        Disponível
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:#FAC775;border:0.5px solid #BA7517"></div>
+        VIP
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:#534AB7"></div>
+        Selecionado
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot" style="background:#ebebeb;border:0.5px solid #ddd;opacity:0.6"></div>
+        Ocupado
+      </div>
+    </div>
+
+    <div class="selected-seats-display" id="seats-label">
+      Nenhum assento selecionado
+    </div>
+
+  </div>
+
+  <!-- ═══════════════ COLUNA DIREITA ════════════════ -->
+  <div class="right">
+
+    <!-- Tipos de ingresso -->
+    <div>
+      <div class="section-label">Tipo de ingresso</div>
+      <div class="ticket-types">
+        <div class="ticket-type active" id="type-pista">
+          <div>
+            <div class="ticket-name">Pista</div>
+            <div class="ticket-desc">Área geral em pé</div>
+          </div>
+          <div class="ticket-price" id="price-pista">R$ 120</div>
+        </div>
+        <div class="ticket-type" id="type-vip">
+          <div>
+            <div class="ticket-name">VIP</div>
+            <div class="ticket-desc">Área privilegiada</div>
+          </div>
+          <div class="ticket-price" id="price-vip">R$ 220</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quantidade -->
+    <div>
+      <div class="section-label">Quantidade</div>
+      <div class="qty-row">
+        <span class="qty-label">Ingressos selecionados <span id="qty-display">0</span> / 2</span>
+      </div>
+    </div>
+
+    <!-- Resumo de valores -->
+    <div class="summary-box">
+      <div class="summary-row">
+        <span>Ingresso (<span id="sum-type">Pista</span>)</span>
+        <span id="sum-unit">R$ 120,00</span>
+      </div>
+      <div class="summary-row">
+        <span>Quantidade</span>
+        <span id="sum-qty">× 1</span>
+      </div>
+      <div class="summary-row">
+        <span>Taxa de serviço</span>
+        <span id="sum-fee">R$ 12,00</span>
+      </div>
+      <div class="summary-total">
+        <span>Total</span>
+        <span id="sum-total">R$ 132,00</span>
+      </div>
+    </div>
+
+    <button class="buy-btn" id="buy-btn" onclick="handleBuy()">
+      Finalizar compra
+    </button>
+
+    <p class="secure-note">Pagamento seguro via Pix, cartão ou boleto</p>
+
+  </div>
+</div>
+
+<!-- Carregar configuração centralizada da API -->
+<script type="module" src="../js/init-api-global.js"></script>
+
+<script>
+  /* ─── Config ─────────────────────────────────────── */
+  const API_BASE_URL = (() => {
+    let attempts = 0;
+    while (typeof window.API_BASE_URL === 'undefined' && attempts < 100) {
+      // Busy wait for module to load (não ideal mas compatível)
+      attempts++;
+    }
+    return window.API_BASE_URL || 'http://localhost:5129';
+  })();
+
+  /* ─── Dados ──────────────────────────────────────── */
+  const prices    = { pista: 120, vip: 220 };
+  const typeNames = { pista: 'Pista', vip: 'VIP' };
+
+  let selectedSeats = new Map(); // id -> tipo ('pista' ou 'vip')
+
+  /*
+   * layout: cada entrada = [ rótulo, [índices de assento | null=corredor], [ocupado?] ]
+   * null na lista de índices gera um corredor visual.
+   */
+  const layout = [
+    ['A', [0,1,2,null,3,4,5,6,null,7,8,9],  [false,false,true, null,false,false,false,true, null,false,false,false]],
+    ['B', [0,1,2,null,3,4,5,6,null,7,8,9],  [true, false,false,null,false,true, false,false,null,false,false,true ]],
+    ['C', [0,1,2,null,3,4,5,6,null,7,8,9],  [false,false,false,null,true, false,false,false,null,false,true, false]],
+    ['D', [0,1,2,null,3,4,5,6,null,7,8,9],  [false,true, false,null,false,false,true, false,null,false,false,false]],
+    ['VIP',[0,1,2,3,null,4,5,6,7],           [false,false,false,false,null,false,false,false,false]],
+    ['VIP',[0,1,2,3,null,4,5,6,7],           [false,true, false,false,null,false,false,true, false]],
+  ];
+
+  /* ─── Constrói a grade de assentos ──────────────── */
+  function buildGrid() {
+    const grid = document.getElementById('seat-grid');
+    grid.innerHTML = '';
+
+    layout.forEach((rowDef, ri) => {
+      const [label, seats, occupied] = rowDef;
+      const isVip = (label === 'VIP');
+
+      const row = document.createElement('div');
+      row.className = 'seat-row';
+
+      // Rótulo da fileira
+      const lbl = document.createElement('div');
+      lbl.className = 'row-label';
+      lbl.textContent = isVip ? 'V' : label;
+      row.appendChild(lbl);
+
+      seats.forEach((s, si) => {
+        // Corredor
+        if (s === null) {
+          const gap = document.createElement('div');
+          gap.className = 'seat-gap';
+          row.appendChild(gap);
+          return;
+        }
+
+        const id  = `${label}${ri}-${s}`;
+        const btn = document.createElement('div');
+        btn.className = 'seat ' + (occupied[si] ? 'occupied' : (isVip ? 'vip' : 'available'));
+        btn.title = `Fileira ${label}, assento ${s + 1}`;
+
+        if (selectedSeats.has(id)) btn.classList.add('selected');
+
+        if (!occupied[si]) {
+          btn.addEventListener('click', () => toggleSeat(id, btn, isVip));
+        }
+
+        row.appendChild(btn);
+      });
+
+      grid.appendChild(row);
+    });
+  }
+
+  /* ─── Seleciona / desseleciona assento ───────────── */
+  function toggleSeat(id, el, isVip) {
+    if (selectedSeats.has(id)) {
+      selectedSeats.delete(id);
+      el.classList.remove('selected');
+    } else {
+      if (selectedSeats.size >= 2) {
+        alert('Você pode selecionar no máximo 2 assentos.');
+        return;
+      }
+      selectedSeats.set(id, isVip ? 'vip' : 'pista');
+      el.classList.add('selected');
+    }
+    updateSeatsLabel();
+    updateSummary();
+  }
+
+  function updateSeatsLabel() {
+    const lbl = document.getElementById('seats-label');
+    document.getElementById('qty-display').textContent = selectedSeats.size;
+    if (selectedSeats.size === 0) {
+      lbl.textContent = 'Nenhum assento selecionado';
+    } else {
+      const list = [...selectedSeats.keys()].map(s => s.replace(/-/g, '')).join(', ');
+      lbl.textContent = `Selecionados: ${list}`;
+    }
+  }
+
+  /* ─── Formata valor em R$ ────────────────────────── */
+  function fmt(n) {
+    return 'R$ ' + n.toFixed(2).replace('.', ',');
+  }
+
+  /* ─── Atualiza o resumo ──────────────────────────── */
+  function updateSummary() {
+    if (selectedSeats.size === 0) {
+      document.getElementById('sum-type').textContent = '—';
+      document.getElementById('sum-unit').textContent = '—';
+      document.getElementById('sum-qty').textContent  = '× 0';
+      document.getElementById('sum-fee').textContent  = fmt(0);
+      document.getElementById('sum-total').textContent = fmt(0);
+      return;
+    }
+
+    const tipos = [...selectedSeats.values()];
+    const subtotal = tipos.reduce((sum, t) => sum + prices[t], 0);
+    const fee   = Math.round(subtotal * 0.1);
+    const total = subtotal + fee;
+    const label = tipos.every(t => t === 'vip') ? 'VIP'
+                : tipos.every(t => t === 'pista') ? 'Pista'
+                : 'Misto';
+    const unitLabel = tipos.length === 1
+      ? fmt(subtotal)
+      : tipos.map(t => fmt(prices[t])).join(' + ');
+
+    document.getElementById('sum-type').textContent = label;
+    document.getElementById('sum-unit').textContent = unitLabel;
+    document.getElementById('sum-qty').textContent  = `× ${tipos.length}`;
+    document.getElementById('sum-fee').textContent  = fmt(fee);
+    document.getElementById('sum-total').textContent = fmt(total);
+  }
+
+  /* ─── Finalizar compra ───────────────────────────── */
+  async function handleBuy() {
+    if (selectedSeats.size === 0) {
+      alert('Selecione pelo menos um assento.');
+      return;
+    }
+
+    const session = JSON.parse(localStorage.getItem('ticketprimeUser') || 'null');
+    const token = session?.token;
+    if (!token) {
+      alert('Você precisa estar logado para comprar.');
+      window.location.href = '../paginas/login.html';
+      return;
+    }
+
+    const assentoStr = [...selectedSeats.keys()].join(',');
+    const total = document.getElementById('sum-total').textContent;
+
+    try {
+      const resp = await fetch(`${API_BASE_URL}/api/reservas`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          EventoId: Number(eventoId),
+          Assento: assentoStr,
+          CodigoCupom: null
+        })
+      });
+
+      if (resp.ok) {
+        alert(`Compra confirmada!\nAssentos: ${assentoStr}\nTotal: ${total}`);
+        // Marca assentos comprados como ocupados localmente
+        [...selectedSeats.keys()].forEach(id => ocupadosDoServidor.add(id));
+        selectedSeats.clear();
+        rebuildGridComOcupados();
+        updateSeatsLabel();
+        updateSummary();
+        window.location.href = './meus-ingressos.html';
+      } else {
+        const msg = await resp.text();
+        alert(`Erro ao finalizar compra: ${msg}`);
+      }
+    } catch {
+      alert('Erro de conexão com o servidor.');
+    }
+  }
+
+  /* ─── Inicialização ──────────────────────────────── */
+  buildGrid();
+  updateSummary();
+
+  /* ─── Carregar evento + assentos ocupados da API ──── */
+  const IMAGENS = [
+    '../imagens/eventos/ana-tour.svg',
+    '../imagens/eventos/sons-cidade.svg',
+    '../imagens/eventos/comedia-prime.svg',
+    '../imagens/eventos/luzes-lapa.svg',
+  ];
+
+  const params = new URLSearchParams(window.location.search);
+  const eventoId = params.get('id');
+
+  let ocupadosDoServidor = new Set();
+
+  function rebuildGridComOcupados() {
+    const grid = document.getElementById('seat-grid');
+    grid.innerHTML = '';
+
+    layout.forEach((rowDef, ri) => {
+      const [label, seats] = rowDef;
+      const isVip = (label === 'VIP');
+
+      const row = document.createElement('div');
+      row.className = 'seat-row';
+
+      const lbl = document.createElement('div');
+      lbl.className = 'row-label';
+      lbl.textContent = isVip ? 'V' : label;
+      row.appendChild(lbl);
+
+      seats.forEach((s, si) => {
+        if (s === null) {
+          const gap = document.createElement('div');
+          gap.className = 'seat-gap';
+          row.appendChild(gap);
+          return;
+        }
+
+        const id  = `${label}${ri}-${s}`;
+        const isOccupied = ocupadosDoServidor.has(id);
+        const btn = document.createElement('div');
+        btn.className = 'seat ' + (isOccupied ? 'occupied' : (isVip ? 'vip' : 'available'));
+        btn.title = `Fileira ${label}, assento ${s + 1}`;
+
+        if (selectedSeats.has(id)) btn.classList.add('selected');
+
+        if (!isOccupied) {
+          btn.addEventListener('click', () => toggleSeat(id, btn, isVip));
+        }
+
+        row.appendChild(btn);
+      });
+
+      grid.appendChild(row);
+    });
+  }
+
+  if (eventoId) {
+    Promise.all([
+      fetch(`${API_BASE_URL}/api/eventos/publico`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/api/eventos/${eventoId}/assentos-ocupados`).then(r => r.json()).catch(() => [])
+    ]).then(([eventos, ocupados]) => {
+      ocupadosDoServidor = new Set(ocupados);
+      rebuildGridComOcupados();
+
+      const ev = eventos.find(e => String(e.id) === String(eventoId));
+      if (!ev) return;
+
+      const idx = eventos.indexOf(ev);
+      const img = IMAGENS[idx % IMAGENS.length];
+      const data = new Date(ev.dataevento).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+      const preco = Number(ev.precopadrao).toFixed(2).replace('.', ',');
+
+      document.title = `Compra de Ingressos \u2013 ${ev.nome}`;
+      document.getElementById('event-badge').textContent = 'Evento';
+      document.getElementById('event-title').textContent = ev.nome;
+      document.getElementById('event-date').textContent = `\uD83D\uDCC5 ${data}`;
+      document.getElementById('event-price').textContent = `\uD83C\uDFAB R$ ${preco}`;
+      document.getElementById('evento-img').src = img;
+      document.getElementById('evento-img').alt = ev.nome;
+      document.getElementById('evento-tag').textContent = 'Evento';
+      document.getElementById('evento-nome').textContent = ev.nome;
+      document.getElementById('evento-info').textContent = `${data} \u2022 R$ ${preco}`;
+
+      const base = Number(ev.precopadrao);
+      prices.pista = Math.round(base);
+      prices.vip   = Math.round(base * 1.8);
+
+      document.getElementById('price-pista').textContent = `R$ ${prices.pista}`;
+      document.getElementById('price-vip').textContent   = `R$ ${prices.vip}`;
+
+      updateSummary();
+    }).catch(() => {});
+  }
+</script>
+
+</body>
+</html>

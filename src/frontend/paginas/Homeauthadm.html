@@ -1,0 +1,148 @@
+﻿<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <title>TicketPrime – Painel Admin</title>
+    <link rel="stylesheet" href="../style.css" />
+    <link
+      href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css"
+      rel="stylesheet"
+    />
+  </head>
+
+  <body class="home-page">
+    <script src="../js/components/header.js"></script>
+    <script src="../js/components/sidebar.js"></script>
+
+    <!-- ═══════════════ main ═══════════════ -->
+    <main class="site-main">
+      <div class="welcome-content">
+        <h1>Bem-vindo ao Painel Admin</h1>
+        <p>Gerencie seus eventos e venda ingressos de forma fácil e rápida.</p>
+      </div>
+
+      <section class="search-panel" aria-label="Pesquisa de eventos">
+        <div class="input-box search-input">
+          <input type="text" placeholder="Buscar experiências" />
+          <i class="bx bx-search"></i>
+        </div>
+      </section>
+
+      <div class="events-section">
+        <h2 class="section-title">Eventos em destaque</h2>
+
+        <div class="events-carousel" data-carousel>
+          <button class="carousel-control prev" type="button" aria-label="Evento anterior">
+            <i class="bx bx-chevron-left"></i>
+          </button>
+
+          <div class="carousel-viewport">
+            <div class="carousel-track">
+              <a href="./painel-ingressos.html" class="carousel-item" aria-label="Ana Vitoria – Tour Afeto">
+                <img src="../imagens/eventos/ana-tour.svg" alt="Ana Vitoria - Tour Afeto" class="card-image" />
+                <div class="carousel-meta">
+                  <h3>Ana Vitoria - Tour Afeto</h3>
+                  <p>12 de Abril • Rio de Janeiro</p>
+                </div>
+              </a>
+              <a href="./painel-ingressos.html" class="carousel-item" aria-label="Sons da Cidade">
+                <img src="../imagens/eventos/sons-cidade.svg" alt="Sons da Cidade" class="card-image" />
+                <div class="carousel-meta">
+                  <h3>Sons da Cidade</h3>
+                  <p>19 de Abril • Rio de Janeiro</p>
+                </div>
+              </a>
+              <a href="./painel-ingressos.html" class="carousel-item" aria-label="Noite de Comédia Prime">
+                <img src="../imagens/eventos/comedia-prime.svg" alt="Noite de Comedia Prime" class="card-image" />
+                <div class="carousel-meta">
+                  <h3>Noite de Comedia Prime</h3>
+                  <p>27 de Abril • Rio de Janeiro</p>
+                </div>
+              </a>
+              <a href="./painel-ingressos.html" class="carousel-item" aria-label="Luzes da Lapa">
+                <img src="../imagens/eventos/luzes-lapa.svg" alt="Luzes da Lapa" class="card-image" />
+                <div class="carousel-meta">
+                  <h3>Luzes da Lapa</h3>
+                  <p>03 de Maio • Rio de Janeiro</p>
+                </div>
+              </a>
+              <a href="./painel-ingressos.html" class="carousel-item" aria-label="Encontro Prime de Negocios">
+                <img src="../imagens/evento-destaque.jpg" alt="Encontro Prime de Negocios" class="card-image" />
+                <div class="carousel-meta">
+                  <h3>Encontro Prime de Negocios</h3>
+                  <p>17 de Maio • Sao Paulo</p>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          <button class="carousel-control next" type="button" aria-label="Próximo evento">
+            <i class="bx bx-chevron-right"></i>
+          </button>
+
+          <div class="carousel-dots" aria-label="Indicadores do carrossel"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ═══════════════ footer ═══════════════ -->
+    <footer class="site-footer">
+      <div class="footer-column">
+        <h3>Endereço</h3>
+        <p>Av. Paulista, 1000, São Paulo - SP, 01310-100</p>
+      </div>
+      <div class="footer-column">
+        <h3>Contato</h3>
+        <p>Tel: (11) 4000-1234</p>
+        <p>WhatsApp: (11) 99999-9999</p>
+      </div>
+      <div class="footer">
+        <h3>Suporte</h3>
+        <p>suporte@ticketprime.com.br</p>
+      </div>
+      <p class="footer-copy">
+        © 2026 TicketPrime Eventos. Todos os direitos reservados.
+      </p>
+    </footer>
+
+    <!-- Carregar configuração centralizada da API -->
+    <script type="module" src="../js/init-api-global.js"></script>
+
+    <script>
+      (async function () {
+        // Aguardar configuração centralizada da API
+        while (typeof window.API_BASE_URL === 'undefined') {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        const API_BASE_URL = window.API_BASE_URL;
+
+        // Verificar sessão e papel antes de iniciar o shell
+        let session;
+        try {
+          session = JSON.parse(localStorage.getItem('ticketprimeUser') || 'null');
+        } catch {
+          session = null;
+        }
+
+        function normalizeTipoConta(v) {
+          const s = String(v || '').trim().toLowerCase();
+          return (s === 'adm' || s === 'admin' || s === 'administrador') ? 'adm' : 'usuario';
+        }
+
+        if (!session || typeof session !== 'object') {
+          window.location.replace('./login.html');
+          return;
+        }
+        if (normalizeTipoConta(session?.tipoConta ?? session?.TipoConta) !== 'adm') {
+          window.location.replace('./login.html');
+          return;
+        }
+
+        // Inicializar shell (header, sidebar, avatar, perfil, logout, configuracoes)
+        await initAppShell({ role: 'adm', apiBaseUrl: API_BASE_URL });
+      })();
+    </script>
+    <script src="../js/theme-toggle.js"></script>
+    <script src="../js/home-carousel.js"></script>
+  </body>
+</html>

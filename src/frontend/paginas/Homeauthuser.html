@@ -1,0 +1,178 @@
+﻿<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <title>TicketPrime</title>
+    <link rel="stylesheet" href="../style.css" />
+    <link
+      href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css"
+      rel="stylesheet"
+    />
+  </head>
+
+  <body class="home-page">
+    <script src="../js/components/header.js"></script>
+    <script src="../js/components/sidebar.js"></script>
+
+    <!-- ═══════════════ main ═══════════════ -->
+    <main class="site-main">
+      <!-- ═══════════════ hero section ═══════════════ -->
+      <section class="hero-section" id="hero-section">
+        <div class="hero-container" id="hero-container">
+          <!-- Hero dinâmico gerado pelo JS -->
+        </div>
+        <button class="hero-control hero-prev" type="button" aria-label="Evento anterior">
+          <i class="bx bx-chevron-left"></i>
+        </button>
+        <button class="hero-control hero-next" type="button" aria-label="Próximo evento">
+          <i class="bx bx-chevron-right"></i>
+        </button>
+        <div class="hero-dots" id="hero-dots" aria-label="Indicadores de eventos"></div>
+      </section>
+
+      <!-- ═══════════════ events grid section ═══════════════ -->
+      <section class="events-grid-section">
+        <h2 class="section-title">Próximos Eventos</h2>
+        <div class="events-grid" id="events-grid"></div>
+      </section>
+
+      <!-- ═══════════════ meus ingressos section ═══════════════ -->
+      <section class="my-tickets-section" aria-label="Meus ingressos">
+        <div class="my-tickets-header">
+          <h2 class="section-title">Meus ingressos</h2>
+          <a href="./painel-ingressos.html" class="my-tickets-link">Ver mais eventos</a>
+        </div>
+        <div class="my-tickets-grid" id="myTicketsGrid"></div>
+        <p class="my-tickets-empty" id="myTicketsEmpty" hidden>
+          Voce ainda nao se inscreveu em eventos.
+        </p>
+      </section>
+    </main>
+
+    <!-- ═══════════════ footer ═══════════════ -->
+    <footer class="site-footer">
+      <div class="footer-column">
+        <h3>Endereço</h3>
+        <p>Av. Paulista, 1000, São Paulo - SP, 01310-100</p>
+      </div>
+      <div class="footer-column">
+        <h3>Contato</h3>
+        <p>Tel: (11) 4000-1234</p>
+        <p>WhatsApp: (11) 99999-9999</p>
+      </div>
+      <div class="footer">
+        <h3>Suporte</h3>
+        <p>suporte@ticketprime.com.br</p>
+      </div>
+      <p class="footer-copy">
+        © 2026 TicketPrime Eventos. Todos os direitos reservados.
+      </p>
+    </footer>
+
+    <!-- Carregar configuração centralizada da API -->
+    <script type="module" src="../js/init-api-global.js"></script>
+
+    <script>
+      (async function () {
+        // Aguardar configuração centralizada da API
+        while (typeof window.API_BASE_URL === 'undefined') {
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        const API_BASE_URL = window.API_BASE_URL;
+
+        document.body.style.setProperty('--fundo-url', `url('${API_BASE_URL}/imagens/fundo.jpg')`);
+
+        // Verificar sessão e papel antes de iniciar o shell
+        let session;
+        try {
+          session = JSON.parse(localStorage.getItem('ticketprimeUser') || 'null');
+        } catch {
+          session = null;
+        }
+
+        function normalizeTipoConta(v) {
+          const s = String(v || '').trim().toLowerCase();
+          return (s === 'adm' || s === 'admin' || s === 'administrador') ? 'adm' : 'usuario';
+        }
+
+        if (!session || typeof session !== 'object') {
+          window.location.replace('./login.html');
+          return;
+        }
+        if (normalizeTipoConta(session?.tipoConta ?? session?.TipoConta) !== 'usuario') {
+          window.location.replace('./login.html');
+          return;
+        }
+
+        // Inicializar shell (header, sidebar, avatar, perfil, logout, configuracoes)
+        const shell = await initAppShell({ role: 'usuario', apiBaseUrl: API_BASE_URL });
+        if (!shell) return;
+
+        loadMyTickets(shell);
+      })();
+
+      // ── Carregar ingressos do usuário ──────────────────────────────────────────
+
+      function normalizeTicketFromSource(rawTicket) {
+        if (!rawTicket || typeof rawTicket !== 'object') return null;
+        const nome = String(rawTicket.nomeEvento ?? rawTicket.nome ?? rawTicket.evento ?? rawTicket.titulo ?? '').trim();
+        const data = String(rawTicket.dataEvento ?? rawTicket.data ?? rawTicket.date ?? '').trim();
+        const local = String(rawTicket.localEvento ?? rawTicket.local ?? rawTicket.cidade ?? '').trim();
+        const imagem = String(rawTicket.imagemEvento ?? rawTicket.imagem ?? rawTicket.foto ?? '../imagens/eventos/ana-tour.svg').trim();
+        return nome ? { nome, data, local, imagem } : null;
+      }
+
+      function normalizeTicketsList(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        return rawList.map(normalizeTicketFromSource).filter(Boolean);
+      }
+
+      function renderMyTickets(tickets) {
+        const myTicketsGrid = document.getElementById('myTicketsGrid');
+        const myTicketsEmpty = document.getElementById('myTicketsEmpty');
+        if (!myTicketsGrid || !myTicketsEmpty) return;
+
+        myTicketsGrid.innerHTML = '';
+        if (!tickets.length) { myTicketsEmpty.hidden = false; return; }
+        myTicketsEmpty.hidden = true;
+
+        const fragment = document.createDocumentFragment();
+        for (const ticket of tickets) {
+          const card = document.createElement('a');
+          card.className = 'my-ticket-card';
+          card.href = './painel-ingressos.html';
+          card.setAttribute('aria-label', ticket.nome);
+          card.innerHTML = `
+            <img class="my-ticket-image" src="${ticket.imagem}" alt="${ticket.nome}" />
+            <div class="my-ticket-meta">
+              <h3>${ticket.nome}</h3>
+              <p>${ticket.data || 'Data a confirmar'}${ticket.local ? ` &bull; ${ticket.local}` : ''}</p>
+            </div>
+          `;
+          fragment.appendChild(card);
+        }
+        myTicketsGrid.appendChild(fragment);
+      }
+
+      async function loadMyTickets({ session, getAuthHeaders, apiBaseUrl }) {
+        let tickets = [];
+        try {
+          const res = await fetch(`${apiBaseUrl}/api/reservas`, { headers: getAuthHeaders() });
+          if (res.ok) {
+            const payload = await res.json().catch(() => []);
+            tickets = normalizeTicketsList(Array.isArray(payload) ? payload : payload?.itens);
+          }
+        } catch { tickets = []; }
+
+        if (!tickets.length) {
+          try { tickets = normalizeTicketsList(JSON.parse(localStorage.getItem('ticketprimeUserTickets') || '[]')); } catch { }
+        }
+        if (!tickets.length) {
+          tickets = normalizeTicketsList(session?.ingressos ?? session?.Ingressos ?? session?.eventosInscritos);
+        }
+        renderMyTickets(tickets);
+      }
+    </script>
+    <script src="../js/events-hero.js"></script>
+  </body>
+</html>

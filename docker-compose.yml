@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ticketprime-db
+    environment:
+      POSTGRES_DB: ticketprime
+      POSTGRES_USER: ticketprime
+      POSTGRES_PASSWORD: ticketprime
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketprime"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: ticketprime-api
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: "postgresql://ticketprime:ticketprime@db:5432/ticketprime?sslmode=disable"
+      Auth__TokenSecret: "dev-token-secret-change-in-production-32chars"
+      Auth__BootstrapAdminKey: "dev-bootstrap-key"
+      CORS_ALLOWED_ORIGINS: "http://localhost:3000,http://localhost:5173"
+      ASPNETCORE_ENVIRONMENT: "Development"
+      PORT: "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
